@@ -1,22 +1,18 @@
-# 验证记录
+# 测试与验证
 
-2026-12-07，在 Windows、CPython 3.14.6 的独立虚拟环境中使用锁定依赖完成下列验证。所有模拟测量、标识和令牌均为虚构值。验证期间没有登录华为、申请短信或读取任何真实健康记录。
+自动化测试使用虚构的心率样本、设备标识和会话。云端请求由 HTTPX MockTransport 处理。持续集成结果可在 [GitHub Actions](https://github.com/BillBlueInnit/huawei-pulse/actions/workflows/test.yml) 查看。
 
-| 检查 | 实际结果 |
-| --- | --- |
-| `python -m unittest discover -s tests -v` | 14 项通过。覆盖点与容器解析、UTC 毫秒与展示时区、重复/迟到/修正、过时修订、空结果、partial 保存、上游错误、429 阶梯与 Retry-After、冷却持久化、分页/整轮限时、会话失效、查询与续期互斥、禁止第二实例、设置验证、间隔修改唤醒、断线补查和只读页面的请求数。 |
-| `python tests/restart_smoke.py` | 真实 Uvicorn 和回环 HTTP。进程替换前后，虚构会话、心率、设置、暂停状态、最近结果和运行历史一致，替换后再次同步通过。 |
-| `node tests/browser_smoke.mjs <参考目录> <项目虚拟环境的Python路径> --chrome` | Chrome 完成首次打开私有页面、暂停、选择并保存 30 分钟、上传虚构会话、手动同步和显示最近测量/SVG。390 px 宽页面无横向溢出，1280 px 宽刷新后设置仍在。 |
-| 登录 helper 离线检查 | 上游固定提交及浏览器脚本 SHA-256 已核对。使用上游 package-lock 安装 Playwright 1.65.2，`--check-browser --chrome` 成功打开并关闭隔离的空白页。 |
-| 依赖与部署检查 | SHA-256 锁定依赖实际安装通过。Linux x86_64 / Python 3.14 依赖解析通过 dry-run。已查询 Docker 官方镜像清单并固定多架构摘要。Docker Compose v2.39.4 成功解析配置，确认只读根文件系统、回环端口和命名卷挂载。 |
+| 检查 | 命令 | 验证内容 |
+| --- | --- | --- |
+| 单元与接口测试 | `python -m unittest discover -s tests -v` | 测量时间、去重与修正、部分成功、限流退避、互斥、设置持久化，以及 SVG 的主题与公开字段。 |
+| 进程重启 | `python tests/restart_smoke.py` | 通过 HTTP 写入虚构数据并替换 Uvicorn 进程，核对会话、样本、设置和运行历史。 |
+| 容器重建 | `python3 tests/restart_smoke.py --docker` | 在独立 Compose 项目中重建容器，核对命名卷中的数据后清理测试资源。 |
+| 浏览器交互 | `node tests/browser_smoke.mjs <参考目录> <虚拟环境中的Python路径> --chrome` | 检查管理页鉴权、窄屏布局、间隔修改、会话导入、手动同步和 SVG 加载。 |
+| 登录环境 | `node tools/login.mjs <参考目录> --check-browser --chrome` | 校验固定版本的辅助程序，并在隔离的浏览器中打开空白页。 |
 
-## Debian 部署与持续集成
+## 部署后检查
 
-- 2026-12-07，应用版本 `a43e27d` 在目标 Debian 12 x86_64 主机完成镜像构建和部署。Docker Engine 29.10.1，Compose v5.8.1。生产容器以 UID 10001 运行，状态为 healthy，重启策略为 unless-stopped，端口只绑定到回环地址。私有环境文件权限为 0600。
-- 从服务本机请求 /healthz 返回 200。管理页、状态接口及 SVG 在未登录时均返回 401，使用管理身份时均返回 200。生产状态为 disconnected，查询间隔 900 秒，样本数为 0。
-- 在目标服务器使用生产镜像禁网运行 14 项离线测试，全部通过。`python3 tests/restart_smoke.py --docker` 在独立 Compose 项目中写入虚构数据并重建容器，会话、设置、心率及轮次历史均恢复成功，临时卷随后清理。推送触发的 [GitHub Actions 验证](https://github.com/BillBlueInnit/huawei-pulse/actions/runs/47805959931) 同样通过。
-
-## 仍需本人验收
-
-需按 README 验证图形或设备验证流程、区域验证、实际点值与 App 对时、来源、连续轮询、真实限流表现和续期。真实接口返回的额外字段、截断语义和刷新令牌寿命仍未知。
-
+1. 运行 `docker compose ps`，确认容器状态为 healthy，再请求 `/healthz` 检查本地服务。
+2. 匿名请求管理页与状态接口，应返回 401。若配置了公开图片，可分别访问 `/heart.svg?theme=light` 与 `/heart.svg?theme=dark` 核对样式。对外代理应只放行图片路径。
+3. 完成账号授权与首次同步后，在相同时区将最近几条测量与运动健康 App 对照；确认页面上的时间来自测量记录。
+4. 查看后续轮次的实际请求数、有效点数及错误原因。上游字段、数据上传延迟和刷新令牌有效期均可能因账号或服务变化而异。

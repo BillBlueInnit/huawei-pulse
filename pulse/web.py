@@ -5,6 +5,7 @@ import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -98,13 +99,14 @@ def create_app(config=None, transport=None, clock=time.time):
         return FileResponse(ASSETS / name)
 
     @app.get("/heart.svg")
-    async def svg(request: Request):
+    async def svg(request: Request, theme: Literal["light", "dark"] | None = None):
         service = app.state.service
         if not service.config.public_svg:
             admin(request, await basic(request))
         # Atomic replacement can happen during a request. Derive the body and length
         # from the same open file instead of stat-ing a path before streaming it.
-        content = (service.config.directory / "heart.svg").read_bytes()
+        filename = f"heart-{theme}.svg" if theme else "heart.svg"
+        content = (service.config.directory / filename).read_bytes()
         return Response(content, media_type="image/svg+xml",
                         headers={"Cache-Control": "public, max-age=60" if service.config.public_svg else "private, no-store"})
 

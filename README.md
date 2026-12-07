@@ -1,15 +1,20 @@
 # huawei-pulse
 
-把华为运动健康云中最近一次**有测量时间的动态心率**做成可嵌入 GitHub README 的心形 SVG。私有网页可以查看最近五条测量、上次成功查询、每轮请求数和下次尝试时间。默认每 900 秒查询一次云端。iPhone 和 Android 都继续按平时的方式同步手表。
+huawei-pulse 从华为运动健康云读取最近的动态心率，并生成可嵌入 GitHub README 的心形 SVG。公开卡片支持 GitHub 浅色和深色主题，仅展示最近一次有效测量的心率与单位。
 
-**验收状态**：已在 Debian 12 x86_64 上完成 Docker 部署，验证了管理页与 SVG 鉴权、容器健康和非 root 运行。14 项离线测试及独立测试卷的容器重建测试均通过。当前待验证的是本人中国大陆账号的首次登录、GT Runner 2 的心率与时间对照，以及真实令牌续期。首次部署显示“等待导入本人会话”，示例数据只进入测试卷。
+管理页提供最近五条测量、实际测量时间、采集状态和手动同步。服务默认每 15 分钟查询一次，可在管理页调整到 1 分钟至 24 小时。设备采样和数据上传由华为运动健康处理。
+
+适用于中国大陆区华为账号。云端读取使用非官方 App 接口，字段和账号可用性可能随上游调整。[接口来源与适用范围](docs/sources.md)
 
 ## 在 Debian 上启动
 
-服务器需要 Docker Engine、Docker Compose v2。复制本项目到服务器的独立目录，进入包含 `compose.yaml` 的目录。源码包可用 `tar -xzf huawei-pulse-source.tar.gz && cd huawei-pulse` 解开。
+服务器需要 Docker Engine、Docker Compose v2。在部署目录克隆仓库，进入包含 `compose.yaml` 的目录。
 
 ```sh
-# 首次部署。若已有 .env 请保留原文件
+git clone https://github.com/BillBlueInnit/huawei-pulse.git
+cd huawei-pulse
+
+# 首次部署时生成管理口令
 umask 077
 test -e .env || sed "s/^ADMIN_PASSWORD=$/ADMIN_PASSWORD=$(openssl rand -hex 32)/" .env.example > .env
 chmod 600 .env
@@ -21,7 +26,7 @@ curl --fail http://127.0.0.1:8080/healthz
 
 在服务器私有终端查看 `.env` 中的管理口令并保存到密码管理器。管理用户名为 `admin`。避免把 `docker compose config` 的完整输出或环境内容贴到公开位置。
 
-在自己的电脑上打开 SSH 隧道，将下面的用户名和主机名换为你的服务器：
+在自己的电脑上打开 SSH 隧道，将示例中的 SSH 用户名和地址替换为部署环境的值。
 
 ```sh
 ssh -N -L 18080:127.0.0.1:8080 user@debian-host
@@ -31,7 +36,7 @@ ssh -N -L 18080:127.0.0.1:8080 user@debian-host
 
 ## 首次连接与重新授权
 
-以下操作只需在有图形桌面的自己的电脑上执行。无桌面 Debian 不需要 Node.js、Chrome 或图形转发。本地 Windows、macOS 或 Linux 需要 Git、Node.js 20+ 和本项目的 `tools/login.mjs`。在本项目目录用终端执行以下命令，参考仓库保存在相邻目录：
+在带图形桌面的 Windows、macOS 或 Linux 上完成授权。登录辅助程序需要 Git、Node.js 20+ 和浏览器。进入本项目目录，安装固定版本的辅助程序及其依赖。
 
 ```sh
 git clone https://github.com/Ithrael/huawei-health-cloud-export.git ../huawei-login-ref
@@ -51,14 +56,14 @@ node tools/login.mjs ../huawei-login-ref
 4. 自动采集已启用时会立即安排一次查询。暂停状态下可以点“立即同步”。“本地已保存账号会话”和“上次上游身份确认”分别反映文件导入和上游账号/地区验证。有效身份也可能读到空窗口。
 5. 显示“需要重新登录”时重复本节流程，用同一 UID 导入新会话。每个数据卷绑定一个账号；更换账号请使用独立的卷。正在采集时导入会返回 409，可在该轮结束后重试。导入新会话保留既有冷却。
 
-若已有参考项目通过正常登录生成的本人 `session.json`，可直接从第 3 步导入。先关闭该账号的参考 Web 服务、导出 CLI 和 keepalive。本项目的日常进程独占会话维护，登录 helper 在授权结束时退出。密码、验证码、Cookie 和令牌都无需发给任何人。
+若已通过参考项目正常登录并生成 `session.json`，可直接从第 3 步导入。先关闭该账号的参考 Web 服务、导出 CLI 和 keepalive。本项目的日常进程独占会话维护，登录 helper 在授权结束时退出。密码、验证码、Cookie 和令牌都无需发给任何人。
 
 ## 使用与展示
 
 - “采集设置”支持 1、5、15、30、60 分钟快捷值及自定义 60–86400 秒。选择后点击“保存”。最小值是本项目的保护设置，华为侧允许的频率未确认。手表采样和手机上传各自独立。
 - 暂停只影响自动采集，当前轮次照常结束。手动同步共用同一互斥锁及冷却期。页面每 15 秒刷新**本地状态**，网页、SVG 和健康检查均只访问本服务。
 - 最近五条按真实测量时间倒序，显示来源标识及展示时区。采集日志包括返回行数、有效点数、新增/修正数、耗时、HTTP 尝试及成功续期次数。没有样本时卡片显示破折号，失败时保留最后有效测量。
-- 共享图片前，在 `.env` 中设 `PUBLIC_SVG=1`，可用 `SVG_SHOW_TIME=0` 隐去具体时间，再执行 `docker compose up -d`。心率数值会公开。GitHub 和代理可能缓存已经公开的图像。
+- 公开图片时，在 `.env` 中设 `PUBLIC_SVG=1`，再执行 `docker compose up -d`。默认图片只显示心率数值和 bpm，管理页仍可查看完整的测量时间。
 
 只对外代理单一 HTTPS 路径。例如 Caddy 已安装在 Debian 主机时，使用自己的域名替换示例域名：
 
@@ -73,13 +78,17 @@ pulse.example.com {
 }
 ```
 
-GitHub README 嵌入示例：
+在 GitHub README 中使用 `<picture>`，把示例域名换成公开图片的域名。指定主题的卡片始终只显示心率。
 
-```markdown
-![最近一次心率测量](https://pulse.example.com/heart.svg)
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://pulse.example.com/heart.svg?theme=dark">
+  <source media="(prefers-color-scheme: light)" srcset="https://pulse.example.com/heart.svg?theme=light">
+  <img src="https://pulse.example.com/heart.svg?theme=light" width="300" height="115" alt="最近一次测量的心率">
+</picture>
 ```
 
-SVG 使用固定测量时间，心形动画仅用于展示，支持“减少动态效果”。GitHub 图片更新时刻受缓存影响。无需向项目提供 GitHub 仓库、写入令牌或个人健康数据。
+心形动画支持系统的“减少动态效果”设置。GitHub 图片代理可能缓存上一次测量，在服务端更新后稍晚显示新值。
 
 ## 持久化、备份与升级
 
@@ -126,15 +135,8 @@ python3 tests/restart_smoke.py --docker
 
 此命令构建镜像、使用随机命名的独立 Compose 项目和虚构账号，通过 HTTP 写入并强制重建容器，断言样本、会话、设置、状态和履历一致，最后清理测试项目。测试入口将上游替换为进程内 HTTPX MockTransport。GitHub Actions 提供同一组 Linux 验证。
 
-**本人账号验收清单**
-
-1. 在华为运动健康 App 正常同步一次，记录几条实际心率及测量时刻。导入本人会话，在日志确认上游身份校验时间和读取结果。
-2. 在相同时区核对 bpm、时间和来源。若设备代码缺失或数据只含日汇总，记录该限制；未知来源不可标成 GT Runner 2。若格式不同，只需反馈脱敏后的键名、类型、状态和请求数，无需交出令牌或原始健康记录。
-3. 保持默认间隔至少数轮，同时访问网页/SVG 和手动同步，确认运行互斥、无重复写入、HTTP 次数与日志相符。手机稍晚同步一条已有测量，检查回查结果。
-4. 观察一次自然到期前后的成功续期数、上游延迟与冷却。无须主动制造限流。将服务重启，核对身份状态、间隔、样本时间及下次尝试。
-5. 如果手机 App 明确已有近期测量，持续回查仍无法读取，先区分空窗口、字段不支持、授权失败和手机尚未上传。未取得这部分实测结果前，默认路线继续使用服务器云端读取。
+连接账号后，在华为运动健康 App 完成一次同步，再在管理页核对测量时间、心率及来源。若检查时区后仍有差异，可结合采集日志区分空窗口、字段不支持、请求限流和会话失效。
 
 [配置、接口、数据模型和已知边界](docs/implementation.md) · [参考提交与许可](docs/sources.md) · [测试记录](docs/verification.md)
 
 本项目原创代码使用 [MIT License](LICENSE)。
-

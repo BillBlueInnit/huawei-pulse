@@ -17,14 +17,36 @@ LABELS = {
 }
 
 
+def profile_svg(value, theme):
+    light = ("#ffffff", "#d0d7de", "#1f2328", "#59636e", "#cf222e")
+    dark = ("#161b22", "#30363d", "#e6edf3", "#9198a1", "#f85149")
+    surface, border, text, muted, heart = dark if theme == "dark" else light
+    auto = ""
+    if theme == "auto":
+        auto = (f"@media(prefers-color-scheme:dark){{.surface{{fill:{dark[0]};stroke:{dark[1]}}}"
+                f".value{{fill:{dark[2]}}}.unit{{fill:{dark[3]}}}.heart{{fill:{dark[4]}}}}}")
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="300" height="115" viewBox="0 0 300 115" role="img" aria-labelledby="title">
+<title id="title">Latest heart rate · {escape(value)} bpm</title>
+<style>{auto}.heart{{transform-origin:76px 58px}}@media(prefers-reduced-motion:no-preference){{.heart{{animation:beat 1.6s ease-in-out infinite}}}}@keyframes beat{{0%,42%,100%{{transform:scale(1)}}18%{{transform:scale(1.09)}}}}</style>
+<rect class="surface" x=".5" y=".5" width="299" height="114" rx="6" fill="{surface}" stroke="{border}"/>
+<path class="heart" fill="{heart}" d="M76 78C71 74 53 61 53 50a13 13 0 0 1 23-8 13 13 0 0 1 23 8c0 11-18 24-23 28Z"/>
+<text class="value" x="180" y="74" text-anchor="middle" fill="{text}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="48" font-weight="600">{escape(value)}<tspan class="unit" dx="6" fill="{muted}" font-size="16" font-weight="400">bpm</tspan></text>
+</svg>'''
+
+
 def render(config, latest, status):
     sample = latest[0] if latest else None
     value = str(sample["bpm"]) if sample else "—"
+    for theme in ("light", "dark"):
+        write_svg(config.directory / f"heart-{theme}.svg", profile_svg(value, theme))
+    if not config.svg_time:
+        write_svg(config.directory / "heart.svg", profile_svg(value, "auto"))
+        return
     stamp = ""
-    if sample and config.svg_time:
+    if sample:
         when = datetime.fromtimestamp(sample["measured_ms"]/1000, ZoneInfo(config.zone))
         stamp = when.strftime("%Y-%m-%d %H:%M:%S %z")
-    line = stamp or ("已隐藏测量时间" if sample else "等待首条有效测量")
+    line = stamp or "等待首条有效测量"
     # Keep account/operational details private on the shareable card.
     public = "已暂停更新" if status == "paused" else "更新暂缓" if status not in (
         "ok", "empty", "unchanged", "disconnected", "unverified", "partial") else ""
@@ -40,11 +62,14 @@ def render(config, latest, status):
 <text x="126" y="94" font-size="56" font-weight="700">{escape(value)}</text>
 <text x="243" y="91" font-size="16">bpm</text><text x="126" y="125" font-size="13">{escape(line)}</text>
 <text x="370" y="32" text-anchor="end" font-size="12" fill="#ffc4ae">{escape(public)}</text></g></svg>'''
-    path = config.directory / "heart.svg"
+    write_svg(config.directory / "heart.svg", svg)
+
+
+def write_svg(path, svg):
     content = svg.encode("utf8")
     if path.exists() and path.read_bytes() == content:
         return
-    with tempfile.NamedTemporaryFile(dir=config.directory, delete=False) as f:
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         temp = f.name
         try:
             f.write(content)

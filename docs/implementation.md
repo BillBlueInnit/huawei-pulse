@@ -51,7 +51,7 @@ HTTP 单次连接限时 8 秒、每次读写限时 15 秒，另有整轮超时�
 | HOST_PORT | 8080 | Debian 回环监听端口。 |
 | POLL_INTERVAL_SECONDS | 900 | 60–86400，只用于初始化 SQLite；日后以网页和接口保存的值为准。 |
 | DISPLAY_TIMEZONE | Asia/Shanghai | IANA 时区，影响网页和 SVG。 |
-| PUBLIC_SVG / SVG_SHOW_TIME | 0 / 1 | 设为 1 分别启用免鉴权 SVG / 显示测量时间。 |
+| PUBLIC_SVG / SVG_SHOW_TIME | 0 / 0 | PUBLIC_SVG=1 允许匿名读取图片。SVG_SHOW_TIME=1 为不带主题参数的图片开启测量时间与状态。 |
 | FIRST_HOURS / NORMAL_HOURS / RECOVERY_HOURS | 24 / 2 / 48 | 各 1–168 小时。补查覆盖应至少与常规窗口一样长。 |
 | MAX_PARTS | 32 | 每轮最多 1–64 个 6 小时分段。 |
 | ROUND_TIMEOUT_SECONDS | 90 | 5–600 秒，整轮上游操作期限。 |
@@ -68,7 +68,7 @@ HTTP 单次连接限时 8 秒、每次读写限时 15 秒，另有整轮超时�
 | --- | --- |
 | GET / | 私有管理页。 |
 | GET /healthz | 本地调度任务存活时 200；已终止返回 503。无华为请求。 |
-| GET /heart.svg | 最近一次有效测量的图片；默认需鉴权。 |
+| GET /heart.svg | 最近一次有效测量的图片，默认需鉴权。可选 `?theme=light` 或 `?theme=dark`，这两种样式只展示心率和单位。 |
 | GET /api/status | 当前状态、设置、会话保存与验证时间、近五条样本和近 30 轮履历。 |
 | GET /api/settings | poll_interval_seconds 和 paused。 |
 | PATCH /api/settings | JSON，可以只提供整数 poll_interval_seconds 或布尔 paused。非法值 422。 |
@@ -91,4 +91,3 @@ curl -u admin -X POST -H 'X-Pulse-Action: 1' http://127.0.0.1:18080/api/sync
 `pulse/cloud.py` 封装三个固定上游路由与错误分类；`samples.py` 负责时间、点值和身份；`store.py` 管理事务；`scheduler.py` 负责互斥、时间和调度；`web.py` 提供服务入口。数据库迁移按 `pulse/migrations/001.sql` 起的连续序号运行，版本在 PRAGMA user_version 中记录。扩展类型时应新增适配和虚构测试；现有计划只拉取心率。
 
 依赖锁包括传递依赖及包哈希。维护者更新时在审阅 `requirements.in` 后运行 `uv pip compile requirements.in --python-version 3.14 --universal --generate-hashes -o requirements.txt`，重新执行全部测试。基础镜像锁定 Debian Bookworm 版 Python 多架构镜像摘要，更新摘要时同样重建验证。
-

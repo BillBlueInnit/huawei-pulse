@@ -19,7 +19,7 @@ class Config:
     interval: int = 900
     zone: str = "Asia/Shanghai"
     public_svg: bool = False
-    svg_time: bool = True
+    svg_time: bool = False
     first_hours: int = 24
     normal_hours: int = 2
     recovery_hours: int = 48
@@ -39,7 +39,7 @@ class Config:
             raise ValueError("Invalid RATE_BACKOFF_SECONDS")
         return cls(Path(os.getenv("DATA_DIR", "data")), password,
                    integer("POLL_INTERVAL_SECONDS", 900, 60, 86400), zone,
-                   os.getenv("PUBLIC_SVG") == "1", os.getenv("SVG_SHOW_TIME", "1") == "1",
+                   os.getenv("PUBLIC_SVG") == "1", os.getenv("SVG_SHOW_TIME", "0") == "1",
                    integer("FIRST_HOURS", 24, 1, 168), integer("NORMAL_HOURS", 2, 1, 168),
                    integer("RECOVERY_HOURS", 48, 1, 168), integer("MAX_PARTS", 32, 1, 64),
                    integer("ROUND_TIMEOUT_SECONDS", 90, 5, 600), backoff)

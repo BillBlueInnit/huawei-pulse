@@ -130,6 +130,24 @@ class PulseTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(self.mock.calls),before)
             ElementTree.fromstring(svg.read_bytes())
 
+    async def test_themed_cards_show_only_the_measurement(self):
+        async with self.service(public_svg=True,svg_time=True,first_hours=2) as (s,c,_):
+            await self.setup_account(s)
+            self.mock.rows=[row(bpm=84)]
+            await s.run("manual")
+            calls=len(self.mock.calls)
+            for theme,bg,stroke in (("light","#ffffff","#d0d7de"),("dark","#161b22","#30363d")):
+                response=await c.get("/heart.svg?theme="+theme,auth=None)
+                self.assertEqual(response.status_code,200)
+                root=ElementTree.fromstring(response.content)
+                rect=root.find("{*}rect")
+                self.assertEqual((rect.get("fill"),rect.get("stroke"),rect.get("rx")),(bg,stroke,"6"))
+                self.assertEqual("".join(root.find("{*}text").itertext()),"84bpm")
+                self.assertEqual(root.find("{*}title").text,"Latest heart rate · 84 bpm")
+                self.assertNotIn("2026-",response.text)
+            self.assertEqual((await c.get("/heart.svg?theme=unknown")).status_code,422)
+            self.assertEqual(len(self.mock.calls),calls)
+
     async def test_auth_privacy_and_settings_validation(self):
         async with self.service() as (_,c,_app):
             disconnected=(await c.get("/api/status")).json()
