@@ -1,0 +1,7 @@
+*
+!requirements.txt
+!pulse/
+!pulse/**
+**/__pycache__/
+**/*.pyc
+

@@ -1,0 +1,22 @@
+name: huawei-pulse
+services:
+  pulse:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /var/lib/huawei-pulse
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
+    volumes:
+      - pulse-data:/var/lib/huawei-pulse
+    read_only: true
+    tmpfs:
+      - /tmp:mode=0700,uid=10001,gid=10001,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 11m
+volumes:
+  pulse-data:
+

@@ -1,0 +1,16 @@
+name: Offline verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run offline unit tests
+        run: |
+          docker build -t pulse-offline-test .
+          docker run --rm --network none -v "$PWD/tests:/app/tests:ro" pulse-offline-test python -m unittest discover -s tests -v
+      - name: Verify persistent volume across container replacement
+        run: python3 tests/restart_smoke.py --docker
+
