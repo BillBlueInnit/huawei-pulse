@@ -10,8 +10,13 @@
 | 登录 helper 离线检查 | 上游固定提交及浏览器脚本 SHA-256 已核对。使用上游 package-lock 安装 Playwright 1.65.2，`--check-browser --chrome` 成功打开并关闭隔离的空白页。 |
 | 依赖与部署检查 | SHA-256 锁定依赖实际安装通过。Linux x86_64 / Python 3.14 依赖解析通过 dry-run。已查询 Docker 官方镜像清单并固定多架构摘要。Docker Compose v2.39.4 成功解析配置，确认只读根文件系统、回环端口和命名卷挂载。 |
 
-## 仍需执行
+## Debian 部署与持续集成
 
-- 当前 Windows 主机没有 Docker 引擎或可用 WSL 发行版，未在此处构建或启动 Debian 容器。已提供 `python3 tests/restart_smoke.py --docker`，会通过真实 Compose 容器重建验证持久卷。仓库中的 GitHub Actions 工作流也包含这项检查，本次未向远程仓库推送或触发工作流。
-- 未接触本人的账号、设备或 Debian 服务器。需按 README 验证图形/设备验证流程、区域验证、实际点值与 App 对时、来源、连续轮询、真实限流表现、续期和重启。真实接口返回的额外字段、截断语义和刷新令牌寿命仍未知。
+- 2026-12-07，应用版本 `a43e27d` 在目标 Debian 12 x86_64 主机完成镜像构建和部署。Docker Engine 29.10.1，Compose v5.8.1。生产容器以 UID 10001 运行，状态为 healthy，重启策略为 unless-stopped，端口只绑定到回环地址。私有环境文件权限为 0600。
+- 从服务本机请求 /healthz 返回 200。管理页、状态接口及 SVG 在未登录时均返回 401，使用管理身份时均返回 200。生产状态为 disconnected，查询间隔 900 秒，样本数为 0。
+- 在目标服务器使用生产镜像禁网运行 14 项离线测试，全部通过。`python3 tests/restart_smoke.py --docker` 在独立 Compose 项目中写入虚构数据并重建容器，会话、设置、心率及轮次历史均恢复成功，临时卷随后清理。推送触发的 [GitHub Actions 验证](https://github.com/BillBlueInnit/huawei-pulse/actions/runs/47805959931) 同样通过。
+
+## 仍需本人验收
+
+需按 README 验证图形或设备验证流程、区域验证、实际点值与 App 对时、来源、连续轮询、真实限流表现和续期。真实接口返回的额外字段、截断语义和刷新令牌寿命仍未知。
 
