@@ -38,7 +38,7 @@ class Config:
         if not all(1 <= v <= 604800 for v in backoff):
             raise ValueError("Invalid RATE_BACKOFF_SECONDS")
         return cls(Path(os.getenv("DATA_DIR", "data")), password,
-                   integer("POLL_INTERVAL_SECONDS", 900, 300, 86400), zone,
+                   integer("POLL_INTERVAL_SECONDS", 900, 60, 86400), zone,
                    os.getenv("PUBLIC_SVG") == "1", os.getenv("SVG_SHOW_TIME", "1") == "1",
                    integer("FIRST_HOURS", 24, 1, 168), integer("NORMAL_HOURS", 2, 1, 168),
                    integer("RECOVERY_HOURS", 48, 1, 168), integer("MAX_PARTS", 32, 1, 64),

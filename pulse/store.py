@@ -34,7 +34,7 @@ class Store:
             await db.execute("INSERT OR IGNORE INTO settings(id,poll_interval_seconds) VALUES(1,?)", (interval,))
             interrupted = await db.execute("UPDATE runs SET status='interrupted',ended=? WHERE ended IS NULL", (now,))
             if interrupted.rowcount:
-                await db.execute("UPDATE state SET status='interrupted',ended=?,wide=NULL", (now,))
+                await db.execute("UPDATE state SET status='interrupted',ended=?,wide=NULL,wide_scan=NULL", (now,))
 
     async def values(self):
         async with self.connection() as db:
@@ -58,7 +58,7 @@ class Store:
             old = (await db.execute_fetchall("SELECT session FROM state"))[0][0]
             if old and json.loads(old)["uid"] != session["uid"]:
                 raise ValueError("account_mismatch")
-            await db.execute("""UPDATE state SET session=?,verified=NULL,wide=NULL,halted=0,
+            await db.execute("""UPDATE state SET session=?,verified=NULL,wide=NULL,wide_scan=NULL,halted=0,
                                 ended=NULL,status='unverified'""", (json.dumps(session),))
 
     async def begin(self, now, trigger, left, right):
@@ -71,6 +71,7 @@ class Store:
     async def finish(self, run_id, batch, fault, initial, now, duration, wide, config):
         inserted = updated = 0
         complete = not fault and not batch.issues
+        scanned = complete or (not fault and batch.issues == {"unsupported_fields"} and bool(batch.samples))
         coverage = "complete" if complete else "partial"
         async with self.connection(True) as db:
             for p in batch.samples:
@@ -112,9 +113,11 @@ class Store:
                              (now,duration,status,json.dumps(issues),batch.requests,batch.refreshes,
                               batch.rows,len(batch.samples),inserted,updated,run_id))
             await db.execute("""UPDATE state SET ended=?,status=?,verified=COALESCE(?,verified),
-                              succeeded=COALESCE(?,succeeded),wide=COALESCE(?,wide),cooldown=?,failures=?,halted=?""",
+                              succeeded=COALESCE(?,succeeded),wide=COALESCE(?,wide),
+                              scanned=COALESCE(?,scanned),wide_scan=COALESCE(?,wide_scan),cooldown=?,failures=?,halted=?""",
                              (now,status,batch.verified,now if complete else None,
-                              now if complete and wide else None,cooldown,failures,int(halt)))
+                              now if complete and wide else None,now if scanned else None,
+                              now if scanned and wide else None,cooldown,failures,int(halt)))
         return status
 
     async def latest(self):

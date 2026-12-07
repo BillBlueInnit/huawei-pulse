@@ -34,10 +34,10 @@ class Scheduler:
         return max(regular, state["cooldown"])
 
     def window(self, state, now):
-        if state["succeeded"] is None:
+        if state["scanned"] is None:
             return self.config.first_hours, True
-        if (state["wide"] is None or now - state["wide"] >= 86400 or
-                now - state["succeeded"] >= self.config.normal_hours * 3600):
+        if (state["wide_scan"] is None or now - state["wide_scan"] >= 86400 or
+                now - state["scanned"] >= self.config.normal_hours * 3600):
             return self.config.recovery_hours, True
         return self.config.normal_hours, False
 

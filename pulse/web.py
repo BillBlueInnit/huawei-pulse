@@ -23,7 +23,7 @@ basic = HTTPBasic(auto_error=False)
 
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    poll_interval_seconds: int | None = Field(default=None, ge=300, le=86400)
+    poll_interval_seconds: int | None = Field(default=None, ge=60, le=86400)
     paused: bool | None = None
 
 

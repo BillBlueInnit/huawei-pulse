@@ -11,8 +11,8 @@
 <section id="history"><div class="section-title"><h2>最近五条测量</h2><small id="zone"></small></div><div class="scroll"><table>
 <thead><tr><th>测量时间</th><th>心率</th><th>来源 / 设备</th></tr></thead><tbody id="samples"></tbody></table></div></section>
 <section id="settings"><h2>采集设置</h2><div class="settings"><form id="intervalForm"><label for="interval">服务器查询间隔</label>
-<div id="presets"><button type="button" data-seconds="300">5 分钟</button><button type="button" data-seconds="900">15 分钟</button><button type="button" data-seconds="1800">30 分钟</button><button type="button" data-seconds="3600">60 分钟</button></div>
-<div class="field"><input id="interval" type="number" required min="300" max="86400" step="1" aria-label="自定义查询间隔（秒）"> 秒 <button type="submit">保存</button></div>
+<div id="presets"><button type="button" data-seconds="60">1 分钟</button><button type="button" data-seconds="300">5 分钟</button><button type="button" data-seconds="900">15 分钟</button><button type="button" data-seconds="1800">30 分钟</button><button type="button" data-seconds="3600">60 分钟</button></div>
+<div class="field"><input id="interval" type="number" required min="60" max="86400" step="1" aria-label="自定义查询间隔（秒）"> 秒 <button type="submit">保存</button></div>
 <p id="configured"></p></form><div><label>自动采集</label><p id="paused"></p><button id="pause">暂停</button></div>
 <div><label for="session">本人会话文件</label><p>选择本机登录后保存的 JSON 文件。</p><input id="session" type="file" accept=".json,application/json"><button id="import">导入会话</button></div></div></section>
 <details><summary>最近采集日志</summary><div class="scroll"><table><thead><tr><th>开始时间</th><th>结果</th><th>耗时</th><th>请求 / 续期</th><th>返回行 / 有效点</th><th>新增 / 更新</th></tr></thead><tbody id="runs"></tbody></table></div></details>

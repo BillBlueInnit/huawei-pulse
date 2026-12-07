@@ -140,8 +140,9 @@ class PulseTests(unittest.IsolatedAsyncioTestCase):
             c.headers.pop("X-Pulse-Action")
             self.assertEqual((await c.post("/api/sync")).status_code,403)
             c.headers.update(WRITE)
-            for value in (299,86401,True,600.1,"600"):
+            for value in (59,86401,True,600.1,"600"):
                 self.assertEqual((await c.patch("/api/settings",json={"poll_interval_seconds":value})).status_code,422)
+            self.assertEqual((await c.patch("/api/settings",json={"poll_interval_seconds":60})).json()["poll_interval_seconds"],60)
             self.assertEqual((await c.post("/api/session",json={"password":"fictional-private"})).text,
                              '{"detail":"invalid_session"}')
             await c.patch("/api/settings",json={"paused":True})
@@ -333,4 +334,14 @@ class PulseTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(slices[-1]["endTime"],int(self.mock.now*1000))
                 for prev,nxt in zip(slices,slices[1:]):
                     self.assertEqual(prev["endTime"]+1,nxt["startTime"])
+
+    async def test_supported_points_in_a_mixed_window_allow_short_recheck(self):
+        async with self.service() as (s,_,app):
+            await self.setup_account(s)
+            self.mock.rows=[row(),{"unsupported":True}]
+            self.assertEqual(await s.run("manual"),"partial")
+            state=await s.store.values()
+            self.assertIsNone(state["succeeded"])
+            self.assertEqual(s.window(state,self.mock.now+60),(2,False))
+            self.assertEqual(s.window(state,self.mock.now+86400),(48,True))
 

@@ -27,7 +27,9 @@ def render(config, latest, status):
     line = stamp or ("已隐藏测量时间" if sample else "等待首条有效测量")
     # Keep account/operational details private on the shareable card.
     public = "已暂停更新" if status == "paused" else "更新暂缓" if status not in (
-        "ok", "empty", "unchanged", "disconnected", "unverified") else ""
+        "ok", "empty", "unchanged", "disconnected", "unverified", "partial") else ""
+    if status == "partial":
+        public = "部分更新"
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 150" role="img" aria-labelledby="title">
 <title id="title">最近测量 · {escape(value)} bpm · {escape(line)}</title>
 <style>.beat{{transform-origin:65px 75px;animation:pulse 1.6s ease-in-out infinite}}@keyframes pulse{{0%,40%,100%{{transform:scale(1)}}18%{{transform:scale(1.09)}}}}@media(prefers-reduced-motion:reduce){{.beat{{animation:none}}}}</style>
