@@ -17,7 +17,7 @@ LABELS = {
 }
 
 
-def profile_svg(value, theme):
+def profile_svg(value, theme, updated):
     light = ("#ffffff", "#d0d7de", "#1f2328", "#59636e", "#cf222e")
     dark = ("#161b22", "#30363d", "#e6edf3", "#9198a1", "#f85149")
     surface, border, text, muted, heart = dark if theme == "dark" else light
@@ -25,22 +25,33 @@ def profile_svg(value, theme):
     if theme == "auto":
         auto = (f"@media(prefers-color-scheme:dark){{.surface{{fill:{dark[0]};stroke:{dark[1]}}}"
                 f".value{{fill:{dark[2]}}}.unit{{fill:{dark[3]}}}.heart{{fill:{dark[4]}}}}}")
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="300" height="115" viewBox="0 0 300 115" role="img" aria-labelledby="title">
-<title id="title">Latest heart rate · {escape(value)} bpm</title>
+    caption = ""
+    title = f"Latest heart rate · {value} bpm"
+    if updated:
+        timestamp = updated.isoformat(sep=" ", timespec="minutes")
+        label = f"Updated {timestamp[:16]} · UTC{timestamp[16:]}"
+        title += " · " + label
+        caption = (f'<text class="unit" x="150" y="92" text-anchor="middle" fill="{muted}" '
+                   f'font-size="11.5">{escape(label)}</text>')
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="300" height="115" viewBox="0 0 300 115" role="img" aria-labelledby="title" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+<title id="title">{escape(title)}</title>
 <style>{auto}.heart{{transform-origin:76px 58px}}@media(prefers-reduced-motion:no-preference){{.heart{{animation:beat 1.6s ease-in-out infinite}}}}@keyframes beat{{0%,42%,100%{{transform:scale(1)}}18%{{transform:scale(1.09)}}}}</style>
 <rect class="surface" x=".5" y=".5" width="299" height="114" rx="6" fill="{surface}" stroke="{border}"/>
+<g transform="translate(0,{-10 if updated else 0})">
 <path class="heart" fill="{heart}" d="M76 78C71 74 53 61 53 50a13 13 0 0 1 23-8 13 13 0 0 1 23 8c0 11-18 24-23 28Z"/>
-<text class="value" x="180" y="74" text-anchor="middle" fill="{text}" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="48" font-weight="600">{escape(value)}<tspan class="unit" dx="6" fill="{muted}" font-size="16" font-weight="400">bpm</tspan></text>
+<text class="value" x="180" y="74" text-anchor="middle" fill="{text}" font-size="48" font-weight="600">{escape(value)}<tspan class="unit" dx="6" fill="{muted}" font-size="16" font-weight="400">bpm</tspan></text>
+</g>{caption}
 </svg>'''
 
 
 def render(config, latest, status):
     sample = latest[0] if latest else None
     value = str(sample["bpm"]) if sample else "—"
+    updated = datetime.fromtimestamp(sample["updated"], ZoneInfo(config.zone)) if sample else None
     for theme in ("light", "dark"):
-        write_svg(config.directory / f"heart-{theme}.svg", profile_svg(value, theme))
+        write_svg(config.directory / f"heart-{theme}.svg", profile_svg(value, theme, updated))
     if not config.svg_time:
-        write_svg(config.directory / "heart.svg", profile_svg(value, "auto"))
+        write_svg(config.directory / "heart.svg", profile_svg(value, "auto", updated))
         return
     stamp = ""
     if sample:

@@ -130,10 +130,13 @@ class PulseTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(self.mock.calls),before)
             ElementTree.fromstring(svg.read_bytes())
 
-    async def test_themed_cards_show_only_the_measurement(self):
+    async def test_themed_cards_show_sample_update_time(self):
         async with self.service(public_svg=True,svg_time=True,first_hours=2) as (s,c,_):
             await self.setup_account(s)
+            self.assertNotIn("Updated", (await c.get("/heart.svg?theme=light")).text)
             self.mock.rows=[row(bpm=84)]
+            await s.run("manual")
+            self.mock.now += 120
             await s.run("manual")
             calls=len(self.mock.calls)
             for theme,bg,stroke in (("light","#ffffff","#d0d7de"),("dark","#161b22","#30363d")):
@@ -142,9 +145,10 @@ class PulseTests(unittest.IsolatedAsyncioTestCase):
                 root=ElementTree.fromstring(response.content)
                 rect=root.find("{*}rect")
                 self.assertEqual((rect.get("fill"),rect.get("stroke"),rect.get("rx")),(bg,stroke,"6"))
-                self.assertEqual("".join(root.find("{*}text").itertext()),"84bpm")
-                self.assertEqual(root.find("{*}title").text,"Latest heart rate · 84 bpm")
-                self.assertNotIn("2026-",response.text)
+                value, caption = root.findall(".//{*}text")
+                self.assertEqual("".join(value.itertext()),"84bpm")
+                self.assertEqual(caption.text,"Updated 2026-11-30 08:53 · UTC+08:00")
+                self.assertIn(caption.text,root.find("{*}title").text)
             self.assertEqual((await c.get("/heart.svg?theme=unknown")).status_code,422)
             self.assertEqual(len(self.mock.calls),calls)
 

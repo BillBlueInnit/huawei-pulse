@@ -68,7 +68,7 @@ HTTP 单次连接限时 8 秒、每次读写限时 15 秒，另有整轮超时�
 | --- | --- |
 | GET / | 私有管理页。 |
 | GET /healthz | 本地调度任务存活时 200；已终止返回 503。无华为请求。 |
-| GET /heart.svg | 最近一次有效测量的图片，默认需鉴权。可选 `?theme=light` 或 `?theme=dark`，这两种样式只展示心率和单位。 |
+| GET /heart.svg | 最近一次有效测量的图片，默认需鉴权。可选 `?theme=light` 或 `?theme=dark`，两种样式均显示心率、单位和样本的服务端更新时间（updated），按 DISPLAY_TIMEZONE 格式化到分钟。 |
 | GET /api/status | 当前状态、设置、会话保存与验证时间、近五条样本和近 30 轮履历。 |
 | GET /api/settings | poll_interval_seconds 和 paused。 |
 | PATCH /api/settings | JSON，可以只提供整数 poll_interval_seconds 或布尔 paused。非法值 422。 |
